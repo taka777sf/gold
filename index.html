@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<title>ゴールド ロット計算</title>
+
+<!-- iOS ホーム画面（簡易アプリ）用 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Lot計算">
+<meta name="theme-color" content="#12100C">
+<link rel="apple-touch-icon" href="./icon.png">
+<link rel="icon" href="./icon.png">
+
+<style>
+  :root{
+    --bg:#12100C; --surface:#1C1913; --surface2:#242019; --line:#332C1F;
+    --gold:#E8B84B; --gold-hi:#F5D98B; --text:#EDE7DA; --muted:#9A9283;
+    --red:#E5714D; --green:#6FC28B;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,monospace;
+    --sans:-apple-system,system-ui,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);
+    -webkit-text-size-adjust:100%}
+  body{
+    padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 28px);
+    max-width:460px;margin:0 auto;min-height:100vh;
+  }
+
+  /* ---- header ---- */
+  header{display:flex;align-items:center;gap:10px;margin:2px 2px 16px}
+  .mark{width:26px;height:26px;border-radius:7px;background:
+    linear-gradient(135deg,var(--gold-hi),var(--gold));flex:none;
+    box-shadow:0 0 14px rgba(232,184,75,.28)}
+  header h1{font-size:15px;font-weight:600;letter-spacing:.02em;margin:0}
+  header .sub{font-size:11px;color:var(--muted);margin-top:1px;font-family:var(--mono)}
+
+  /* ---- result ticker ---- */
+  .result{
+    background:linear-gradient(180deg,var(--surface2),var(--surface));
+    border:1px solid var(--line);border-radius:18px;padding:20px 20px 18px;
+    margin-bottom:18px;position:relative;overflow:hidden;
+  }
+  .result .cap{font-size:11px;color:var(--muted);letter-spacing:.14em;
+    text-transform:uppercase;font-family:var(--mono)}
+  .lot-row{display:flex;align-items:baseline;gap:8px;margin:6px 0 2px}
+  .lot{font-family:var(--mono);font-size:60px;font-weight:600;line-height:1;
+    color:var(--gold-hi);font-variant-numeric:tabular-nums;
+    text-shadow:0 0 26px rgba(232,184,75,.30)}
+  .lot-unit{font-family:var(--mono);font-size:18px;color:var(--gold);font-weight:600}
+  .breakdown{display:flex;gap:22px;margin-top:16px;padding-top:14px;
+    border-top:1px solid var(--line)}
+  .bd b{display:block;font-size:11px;color:var(--muted);letter-spacing:.06em;
+    margin-bottom:3px;font-weight:500}
+  .bd span{font-family:var(--mono);font-size:19px;font-variant-numeric:tabular-nums}
+  .bd .yen{color:var(--text)} .bd .usd{color:var(--muted)}
+  .bar{height:5px;border-radius:3px;background:#2a2418;margin-top:16px;overflow:hidden}
+  .bar>i{display:block;height:100%;width:0;border-radius:3px;
+    background:linear-gradient(90deg,var(--gold),var(--gold-hi));
+    transition:width .18s ease}
+  .bar-lbl{font-family:var(--mono);font-size:11px;color:var(--muted);
+    margin-top:7px;display:flex;justify-content:space-between}
+  .warn{color:var(--red)!important}
+  .result.over .lot{color:var(--red);text-shadow:0 0 26px rgba(229,113,77,.3)}
+  .result.over .bar>i{background:var(--red)}
+
+  /* ---- fields ---- */
+  .field{margin-bottom:15px}
+  .field>label{display:block;font-size:12px;color:var(--muted);
+    margin:0 2px 7px;letter-spacing:.03em}
+  .inputwrap{display:flex;align-items:center;background:var(--surface);
+    border:1px solid var(--line);border-radius:13px;padding:0 14px;height:54px}
+  .inputwrap:focus-within{border-color:var(--gold)}
+  .inputwrap .pre{font-family:var(--mono);color:var(--muted);font-size:17px;
+    margin-right:8px;flex:none}
+  .inputwrap input{flex:1;min-width:0;background:none;border:none;outline:none;
+    color:var(--text);font-family:var(--mono);font-size:22px;font-weight:600;
+    font-variant-numeric:tabular-nums;width:100%}
+  .inputwrap .post{font-family:var(--mono);color:var(--muted);font-size:14px;
+    margin-left:8px;flex:none}
+  .inputwrap button.mini{flex:none;background:var(--surface2);color:var(--gold);
+    border:1px solid var(--line);border-radius:9px;height:36px;padding:0 12px;
+    font-family:var(--sans);font-size:13px;font-weight:600;margin-left:6px}
+  .inputwrap button.mini:active{background:#2c271d}
+
+  /* chips */
+  .chips{display:flex;gap:8px;margin-top:9px;flex-wrap:wrap}
+  .chip{flex:1;min-width:64px;background:var(--surface);border:1px solid var(--line);
+    color:var(--muted);border-radius:11px;height:40px;font-family:var(--mono);
+    font-size:14px;font-weight:600}
+  .chip.on{background:rgba(232,184,75,.12);border-color:var(--gold);color:var(--gold-hi)}
+  .chip:active{transform:scale(.97)}
+
+  /* toggle */
+  .seg{display:flex;background:var(--surface);border:1px solid var(--line);
+    border-radius:11px;padding:3px;gap:3px;margin-left:8px;flex:none}
+  .seg button{background:none;border:none;color:var(--muted);border-radius:8px;
+    height:34px;padding:0 13px;font-family:var(--mono);font-size:13px;font-weight:600}
+  .seg button.on{background:var(--gold);color:#1a1509}
+  .row-between{display:flex;align-items:center;justify-content:space-between;margin:0 2px 7px}
+  .row-between label{font-size:12px;color:var(--muted);letter-spacing:.03em}
+
+  /* レート逆算ブロック */
+  .derive{margin-top:10px;background:rgba(0,0,0,.20);border:1px solid var(--line);
+    border-radius:13px;padding:12px}
+  .derive-head{font-size:11px;color:var(--muted);letter-spacing:.05em;margin:0 0 10px;
+    display:flex;align-items:center;gap:7px}
+  .derive-head::before{content:"";width:3px;height:12px;border-radius:2px;
+    background:var(--gold);opacity:.75}
+  .derive .field{margin-bottom:9px}
+  .derive .field:last-of-type{margin-bottom:0}
+  .derive .inputwrap{height:48px;padding:0 12px}
+  .derive .inputwrap input{font-size:18px}
+  .derive-out{font-family:var(--mono);font-size:12px;color:var(--muted);
+    margin:11px 2px 0;line-height:1.6}
+  .derive-out b{color:var(--gold-hi)} .derive-out .dir{color:var(--green)}
+
+  /* details */
+  details{margin-top:6px;border-top:1px solid var(--line);padding-top:6px}
+  summary{list-style:none;cursor:pointer;color:var(--muted);font-size:13px;
+    padding:12px 2px;display:flex;align-items:center;gap:8px}
+  summary::-webkit-details-marker{display:none}
+  summary .caret{transition:transform .2s;font-size:11px}
+  details[open] summary .caret{transform:rotate(90deg)}
+  .adv{display:flex;gap:10px}
+  .adv .field{flex:1;margin-bottom:8px}
+  .adv .inputwrap{height:48px;padding:0 11px}
+  .adv .inputwrap input{font-size:17px}
+
+  .note{font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.7;
+    margin:14px 4px 0;letter-spacing:.01em}
+  .note b{color:#b9ad97;font-weight:600}
+  .fetched{font-family:var(--mono);font-size:10px;color:var(--muted);
+    margin:6px 4px 0;min-height:13px}
+</style>
+</head>
+<body>
+  <header>
+    <div class="mark"></div>
+    <div>
+      <h1>ゴールド ロット計算</h1>
+      <div class="sub">XAUUSD · 海外FX · リスク基準</div>
+    </div>
+  </header>
+
+  <!-- 結果 -->
+  <div class="result" id="result">
+    <div class="cap">推奨ロット</div>
+    <div class="lot-row">
+      <span class="lot" id="lot">0.00</span>
+      <span class="lot-unit">lot</span>
+    </div>
+    <div class="breakdown">
+      <div class="bd"><b>実際の損失</b><span class="yen" id="lossYen">¥0</span></div>
+      <div class="bd"><b>ドル換算</b><span class="usd" id="lossUsd">$0.00</span></div>
+    </div>
+    <div class="bar"><i id="barFill"></i></div>
+    <div class="bar-lbl"><span id="barMsg">許容額に対して 0%</span><span id="perLot">1lot=¥0</span></div>
+  </div>
+
+  <!-- 損失許容額 -->
+  <div class="field">
+    <label>損失許容額（この取引で失ってよい金額）</label>
+    <div class="inputwrap">
+      <span class="pre">¥</span>
+      <input id="risk" type="number" inputmode="numeric" value="3000">
+    </div>
+    <div class="chips" id="riskChips">
+      <button class="chip" data-v="1000">1,000</button>
+      <button class="chip" data-v="3000">3,000</button>
+      <button class="chip" data-v="5000">5,000</button>
+      <button class="chip" data-v="10000">10,000</button>
+    </div>
+  </div>
+
+  <!-- USD/JPY -->
+  <div class="field">
+    <label>USD/JPY（ドル円レート）</label>
+    <div class="inputwrap">
+      <input id="fx" type="number" inputmode="decimal" step="0.01" value="150.00">
+      <span class="post">円</span>
+      <button class="mini" id="fetchBtn">取得</button>
+    </div>
+    <div class="fetched" id="fetched"></div>
+  </div>
+
+  <!-- 損切り幅 -->
+  <div class="field">
+    <div class="row-between">
+      <label>損切り幅（逆行してストップに当たるまで）</label>
+      <div class="seg" id="seg">
+        <button data-m="usd" class="on">$幅</button>
+        <button data-m="pips">pips</button>
+      </div>
+    </div>
+    <div class="inputwrap">
+      <input id="sl" type="number" inputmode="decimal" step="0.1" value="5">
+      <span class="post" id="slUnit">ドル</span>
+    </div>
+
+    <div class="derive">
+      <div class="derive-head">レートから損切り幅を計算（任意）</div>
+      <div class="field">
+        <label>現在価格（XAUUSD）</label>
+        <div class="inputwrap">
+          <span class="pre">$</span>
+          <input id="goldPrice" type="number" inputmode="decimal" step="0.01" placeholder="0.00">
+          <button class="mini" id="goldBtn">取得</button>
+        </div>
+        <div class="fetched" id="goldFetched"></div>
+      </div>
+      <div class="field">
+        <label>損切りレート</label>
+        <div class="inputwrap">
+          <span class="pre">$</span>
+          <input id="slRate" type="number" inputmode="decimal" step="0.01" placeholder="0.00">
+        </div>
+      </div>
+      <div class="derive-out" id="deriveOut">現在価格と損切りレートを入れると幅を自動計算して上に反映します</div>
+    </div>
+  </div>
+
+  <!-- 詳細設定 -->
+  <details id="advBox">
+    <summary><span class="caret">▶</span>詳細設定（口座に合わせて調整）</summary>
+    <div class="adv">
+      <div class="field">
+        <label>1ロットの数量</label>
+        <div class="inputwrap"><input id="contract" type="number" value="100"><span class="post">oz</span></div>
+      </div>
+      <div class="field">
+        <label>最小ロット</label>
+        <div class="inputwrap"><input id="step" type="number" step="0.01" value="0.01"></div>
+      </div>
+      <div class="field">
+        <label>1pipsの値幅</label>
+        <div class="inputwrap"><input id="pipSize" type="number" step="0.01" value="0.1"></div>
+      </div>
+    </div>
+    <div class="note">
+      標準的な XAUUSD は <b>1lot = 100oz</b>（金価格が$1動くと1lotで$100）。<br>
+      マイクロ/セント口座などは数量が異なるので口座仕様に合わせて変更してください。
+    </div>
+  </details>
+
+  <div class="note" id="formula"></div>
+
+<script>
+(function(){
+  var $ = function(id){return document.getElementById(id)};
+  var els = {
+    risk:$('risk'), fx:$('fx'), sl:$('sl'), slUnit:$('slUnit'),
+    contract:$('contract'), step:$('step'), pipSize:$('pipSize'),
+    lot:$('lot'), lossYen:$('lossYen'), lossUsd:$('lossUsd'),
+    barFill:$('barFill'), barMsg:$('barMsg'), perLot:$('perLot'),
+    result:$('result'), formula:$('formula'), fetched:$('fetched'),
+    fetchBtn:$('fetchBtn'),
+    goldPrice:$('goldPrice'), slRate:$('slRate'), goldBtn:$('goldBtn'),
+    goldFetched:$('goldFetched'), deriveOut:$('deriveOut')
+  };
+  var mode = 'usd';
+
+  // ---- 保存/復元（対応環境のみ） ----
+  var KEYS = ['risk','fx','sl','contract','step','pipSize','goldPrice','slRate'];
+  function store(k,v){ try{ localStorage.setItem('goldlot_'+k, v); }catch(e){} }
+  function load(){
+    try{
+      KEYS.forEach(function(k){ var v=localStorage.getItem('goldlot_'+k); if(v!==null) els[k].value=v; });
+      var m=localStorage.getItem('goldlot_mode'); if(m) setMode(m,false);
+      var f=localStorage.getItem('goldlot_fetched'); if(f) els.fetched.textContent=f;
+    }catch(e){}
+  }
+
+  function num(v){ v=parseFloat(v); return isFinite(v)?v:0; }
+  function yen(n){ return '¥'+Math.round(n).toLocaleString('ja-JP'); }
+  function usd(n){ return '$'+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+
+  function calc(){
+    var R = num(els.risk.value);
+    var fx = num(els.fx.value);
+    var slIn = num(els.sl.value);
+    var c = num(els.contract.value);
+    var step = num(els.step.value); if(step<=0) step=0.01;
+    var pip = num(els.pipSize.value);
+    var w = (mode==='pips') ? slIn*pip : slIn;   // ドル建ての値幅
+
+    var lossPerLot = w * c * fx;                 // 1lotあたりの損失(円)
+    els.perLot.textContent = '1lot=' + yen(lossPerLot);
+
+    if(lossPerLot<=0 || R<=0){
+      els.lot.textContent='0.00'; els.lossYen.textContent='¥0';
+      els.lossUsd.textContent='$0.00'; els.barFill.style.width='0';
+      els.barMsg.textContent='数値を入力してください';
+      els.result.classList.remove('over'); els.formula.textContent=''; return;
+    }
+
+    var ideal = R / lossPerLot;
+    var steps = Math.floor(ideal/step + 1e-9);
+    var lot = steps*step;
+    var over = false;
+
+    if(lot < step){                              // 最小ロットでも許容額を超える
+      over = true; lot = step;
+    }
+    lot = Math.round(lot/step)*step;
+
+    var lossY = lot * lossPerLot;
+    var lossU = lot * w * c;
+    var pct = lossY / R;
+
+    els.lot.textContent = lot.toFixed(step<0.1?2:(step<1?1:0));
+    els.lossYen.textContent = yen(lossY);
+    els.lossUsd.textContent = usd(lossU);
+    els.barFill.style.width = Math.min(pct,1)*100 + '%';
+
+    if(over){
+      els.result.classList.add('over');
+      els.barMsg.innerHTML = '<span class="warn">最小'+step+'lotでも許容額を超過</span>';
+    }else{
+      els.result.classList.remove('over');
+      els.barMsg.textContent = '許容額に対して ' + Math.round(pct*100) + '%';
+    }
+
+    els.formula.innerHTML =
+      '計算 : <b>'+yen(R)+'</b> ÷ ( '+w.toFixed(2)+'$ × '+c+'oz × '+fx.toFixed(2)+'円 ) ＝ '+ideal.toFixed(3)+'lot<br>'+
+      '→ '+step+'lot単位に切り下げて <b>'+lot.toFixed(2)+'lot</b>';
+
+    KEYS.forEach(function(k){ store(k, els[k].value); });
+  }
+
+  // ---- レートから損切り幅を逆算 ----
+  function applyDerive(){
+    var g = num(els.goldPrice.value), s = num(els.slRate.value);
+    if(g>0 && s>0){
+      var w = Math.abs(g - s);
+      mode = 'usd';
+      document.querySelectorAll('#seg button').forEach(function(b){
+        b.classList.toggle('on', b.dataset.m==='usd'); });
+      els.slUnit.textContent = 'ドル'; els.sl.step = '0.1';
+      els.sl.value = w.toFixed(2);
+      var pip = num(els.pipSize.value) || 0.1;
+      var dir = (s < g) ? '買い（ロング）想定' : '売り（ショート）想定';
+      els.deriveOut.innerHTML = '損切り幅 <b>$'+w.toFixed(2)+'</b>（約'+
+        Math.round(w/pip)+'pips）を上に反映 　<span class="dir">'+dir+'</span>';
+      try{ localStorage.setItem('goldlot_mode','usd'); }catch(e){}
+    }else{
+      els.deriveOut.textContent = '現在価格と損切りレートを入れると幅を自動計算して上に反映します';
+    }
+    calc();
+  }
+
+  // ---- モード切替 ----
+  function setMode(m, save){
+    mode = m;
+    var btns = document.querySelectorAll('#seg button');
+    btns.forEach(function(b){ b.classList.toggle('on', b.dataset.m===m); });
+    els.slUnit.textContent = (m==='pips') ? 'pips' : 'ドル';
+    els.sl.step = (m==='pips') ? '1' : '0.1';
+    if(save!==false){ try{localStorage.setItem('goldlot_mode',m)}catch(e){} }
+    calc();
+  }
+  document.querySelectorAll('#seg button').forEach(function(b){
+    b.addEventListener('click', function(){ setMode(b.dataset.m); });
+  });
+
+  // ---- 許容額チップ ----
+  document.querySelectorAll('#riskChips .chip').forEach(function(ch){
+    ch.addEventListener('click', function(){ els.risk.value = ch.dataset.v; syncChips(); calc(); });
+  });
+  function syncChips(){
+    var v = els.risk.value;
+    document.querySelectorAll('#riskChips .chip').forEach(function(ch){
+      ch.classList.toggle('on', ch.dataset.v===String(v));
+    });
+  }
+
+  // ---- USD/JPY 取得 ----
+  els.fetchBtn.addEventListener('click', function(){
+    var b=els.fetchBtn; b.textContent='...'; b.disabled=true;
+    var done=function(rate,src){
+      els.fx.value = rate.toFixed(2);
+      var t = new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+      var msg = '取得: '+rate.toFixed(2)+'円 ('+t+' '+src+')';
+      els.fetched.textContent = msg; try{localStorage.setItem('goldlot_fetched',msg)}catch(e){}
+      b.textContent='取得'; b.disabled=false; calc();
+    };
+    var fail=function(){ els.fetched.textContent='取得に失敗しました。手入力してください。';
+      b.textContent='取得'; b.disabled=false; };
+    fetch('https://open.er-api.com/v6/latest/USD')
+      .then(function(r){return r.json()})
+      .then(function(d){ if(d&&d.rates&&d.rates.JPY) done(d.rates.JPY,'ER-API'); else throw 0; })
+      .catch(function(){
+        fetch('https://api.exchangerate.host/latest?base=USD&symbols=JPY')
+          .then(function(r){return r.json()})
+          .then(function(d){ if(d&&d.rates&&d.rates.JPY) done(d.rates.JPY,'exchangerate'); else throw 0; })
+          .catch(fail);
+      });
+  });
+
+  // ---- ゴールド価格 取得 ----
+  els.goldBtn.addEventListener('click', function(){
+    var b=els.goldBtn; b.textContent='...'; b.disabled=true;
+    var done=function(p,src){
+      els.goldPrice.value = p.toFixed(2);
+      var t = new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+      els.goldFetched.textContent = '取得: $'+p.toFixed(2)+' ('+t+' '+src+')';
+      b.textContent='取得'; b.disabled=false; applyDerive();
+    };
+    var fail=function(){ els.goldFetched.textContent='取得に失敗。手入力してください。';
+      b.textContent='取得'; b.disabled=false; };
+    fetch('https://api.gold-api.com/price/XAU')
+      .then(function(r){return r.json()})
+      .then(function(d){ if(d&&d.price) done(d.price,'gold-api'); else throw 0; })
+      .catch(function(){
+        fetch('https://forex-data-feed.swissquote.com/public-quotes/bboquotes/instrument/XAU/USD')
+          .then(function(r){return r.json()})
+          .then(function(d){
+            var sp = d&&d[0]&&d[0].spreadProfilePrices; if(!sp||!sp.length) throw 0;
+            var q = sp[sp.length-1]; done((q.bid+q.ask)/2,'swissquote');
+          }).catch(fail);
+      });
+  });
+
+  // ---- 入力監視 ----
+  ['risk','fx','sl','contract','step','pipSize'].forEach(function(k){
+    els[k].addEventListener('input', function(){ if(k==='risk') syncChips(); calc(); });
+  });
+  ['goldPrice','slRate'].forEach(function(k){
+    els[k].addEventListener('input', applyDerive);
+  });
+
+  load(); syncChips(); applyDerive();
+})();
+</script>
+</body>
+</html>
